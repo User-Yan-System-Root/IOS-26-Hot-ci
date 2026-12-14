@@ -1,3 +1,3 @@
-trigger for 0276 ROOT CAUSE (DSI_CLK_CTRL DYNAMIC_FORCE_ON 0x200B3F; command engine had no PCLK) + 0275 engine gate
-build: 0268+0269+0270+0271+0272+0273+0274+0275+0276
-utc: 2026-12-14T17:54Z
+trigger for 0277 PHY timing decode + 0276 clk force-on + 0275 engine gate
+build: 0268..0277 (10 patches)
+utc: 2026-12-14T17:58Z
