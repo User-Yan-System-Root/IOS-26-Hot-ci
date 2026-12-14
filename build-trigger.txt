@@ -1,3 +1,3 @@
-trigger for patch 0267 (ungated pinit)
-build: 0267
-utc: 2026-12-14T10:35Z
+trigger for patch 0268 (DSI writability map)
+build: 0268
+utc: 2026-12-14T13:56Z
