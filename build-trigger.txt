@@ -1,3 +1,3 @@
-trigger for patch 0268+0269 (dsi write map + reg script engine)
-build: 0268-0269 retry
-utc: 2026-12-14T14:40Z
+trigger for patch 0270 (dsi fifo cmd tx: TRIG_CTRL=0x44, DMA_CMD_LENGTH, EA8076 exact seq)
+build: 0268+0269+0270
+utc: 2026-12-14T14:48Z
