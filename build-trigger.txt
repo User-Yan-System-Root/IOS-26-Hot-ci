@@ -1,3 +1,3 @@
-trigger for patch 0271 (full vendor bring-up before panel init: mdss power -> PHY -> PLL -> dispcc -> ctrl_init -> 21 DCS)
-build: 0268+0269+0270+0271
-utc: 2026-12-14T15:50Z
+trigger for patch 0272 (clear DSI DMA FIFO watermarks + RMW COMMAND_MODE_DMA_CTRL so SW trigger latches; built on 0271 full bring-up)
+build: 0268+0269+0270+0271+0272
+utc: 2026-12-14T16:27Z
