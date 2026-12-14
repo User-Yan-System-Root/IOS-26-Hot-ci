@@ -1,3 +1,3 @@
-trigger 0285 clear BIT26 use_lpm so long packets launch in HS
-build: 0268..0285
-utc: 2026-12-14T22:57Z
+trigger 0285v2 real-context hunk (v1 context was invented, run #20 died in patch stage)
+build: 0268..0285v2
+utc: 2026-12-14T23:41Z
