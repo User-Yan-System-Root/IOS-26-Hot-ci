@@ -1,3 +1,3 @@
-trigger 0287v2 rebuilt from real CI tree: header word = WC(LE) byte0..1 | DI byte2 | flags byte3; + RDPM liveness probe
-build: 0268..0285v2 + 0287v2 (0286 removed)
-utc: 2026-12-15T01:17Z
+trigger 0288 gran-write: panel GRAM push over embedded-mode DMA (0x048/0x04C/BIT28/0x090), 4K+64K chunk matrix in one boot, brightness 0x51 07 FF
+build: 0268..0285v2 + 0287v2 + 0288 (0286 removed)
+utc: 2026-12-15T05:30Z
