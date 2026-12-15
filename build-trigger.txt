@@ -1,3 +1,3 @@
-trigger 0285v2 real-context hunk (v1 context was invented, run #20 died in patch stage)
-build: 0268..0285v2
-utc: 2026-12-14T23:41Z
+trigger 0287 MIPI header word order fix (WC LE in byte0..1, DI in byte2, flags byte3) + DCS read probe
+build: 0268..0285v2 + 0287 (0286 removed)
+utc: 2026-12-15T00:56Z
