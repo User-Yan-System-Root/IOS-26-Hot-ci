@@ -49,9 +49,10 @@ jobs:
           echo "patches: $(ls xnu/patches-26 | wc -l)"
           git -C sweet log --oneline -1
 
-      - name: Pre-place our three display fixes (upstream tree lacks them)
+      - name: Pre-place our three display fixes and neutralise the broken fetch
         run: |
           set -x
+          rm -f sweet/xnu/patches-26/0288a-fetch.sh
           for n in 0290-hotdogb-dim-alpha-cap 0291-hotdogb-brightness-loop 0292-hotdogb-memory-floor; do
             cp "$n.patch" "sweet/xnu/patches-26/$n.patch"
           done
