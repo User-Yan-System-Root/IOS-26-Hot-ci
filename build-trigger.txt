@@ -1,3 +1,3 @@
-trigger 0288v3 rebase: patch regenerated against the real CI baseline (0287-applied tree, 8,599 B) because v2 failed to apply at build time (hunk at 1044 offset mismatch); adds 0x2A column-window command to the panel seq; GRAM push over embedded-mode DMA (0x048/0x04C/BIT28/0x090), 4K+64K chunk matrix in one boot, brightness 0x51 07 FF
-build: 0268..0285v2 + 0287v2 + 0288v3 (0286 removed)
-utc: 2026-12-15T05:48Z
+trigger 0289: 0288v3 shipped the GRAM push engine but nothing called it (dead code) -> 0289 adds sweet_push_boot() at the end of sweet_dsi_panel_init plus a 1-row probe before the 4K/64K frames; patch 9,068 B md5 38fe7cb5
+build: 0268..0285v2 + 0287v2 + 0289 (0286 removed)
+utc: 2026-12-15T06:43Z
