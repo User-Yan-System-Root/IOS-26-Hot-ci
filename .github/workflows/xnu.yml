@@ -46,6 +46,15 @@ jobs:
           set -x
           rm -f sweet/xnu/patches-26/0288a-fetch.sh
           ls sweet/xnu/patches-26/ | tail -6
+      - name: Diagnose the cloned sweet tree
+        if: always()
+        run: |
+          set -x
+          pwd
+          ls -la | head -20
+          echo "--- sweet ---"; ls -la sweet 2>&1 | head -20
+          echo "--- sweet/xnu ---"; ls -la sweet/xnu 2>&1 | head -20
+          echo "--- find patches ---"; find sweet -maxdepth 3 -name "patches-26" 2>&1 | head
       - name: Fetch build script
         run: |
           git init -q dxb
