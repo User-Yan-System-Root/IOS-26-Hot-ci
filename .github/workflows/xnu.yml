@@ -41,22 +41,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch sweet patch series
-        run: |
-          git clone -q --depth 1 -b "$SRC_BRANCH" "$SRC_REPO" sweet
-          mkdir -p xnu
-          ln -sfn ../sweet/xnu/patches-26 xnu/patches-26
-          echo "patches: $(ls xnu/patches-26 | wc -l)"
-          git -C sweet log --oneline -1
-
-      - name: Pre-place our three display fixes and neutralise the broken fetch
+      - name: Neutralise the broken doubaocdn fetch only (baseline build, no extra patches)
         run: |
           set -x
           rm -f sweet/xnu/patches-26/0288a-fetch.sh
-          for n in 0290-hotdogb-dim-alpha-cap 0291-hotdogb-brightness-loop 0292-hotdogb-memory-floor; do
-            cp "$n.patch" "sweet/xnu/patches-26/$n.patch"
-          done
-          ls -l sweet/xnu/patches-26/029*.patch
+          ls sweet/xnu/patches-26/ | tail -6
       - name: Fetch build script
         run: |
           git init -q dxb
