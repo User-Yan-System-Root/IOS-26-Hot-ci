@@ -152,11 +152,13 @@ jobs:
               *) cp "$f" "out/$b" ;;
             esac
           done
+          if [ -f dxb/build.log ]; then cp dxb/build.log out/build.log; fi
           (cd out && shasum -a 256 kernel.* > SHA256SUMS) 2>/dev/null || true
           ls -la out
 
       - uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
           name: xnu-kernel
           path: out/
@@ -166,11 +168,61 @@ jobs:
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          API: ${{ github.api_url }}
         run: |
-          if ls out/kernel.* >/dev/null 2>&1; then
-            TAG="xnu-${GITHUB_RUN_NUMBER}"
-            gh release create "$TAG" out/kernel.* \
-              --repo "${GITHUB_REPOSITORY}" \
-              --title "xnu build ${GITHUB_RUN_NUMBER}" \
-              --notes "automated build ${GITHUB_SHA}" || true
+          set -x
+          ls -la out || true
+          if ! ls out/kernel.* >/dev/null 2>&1; then echo "NO_KERNEL_IN_OUT"; exit 0; fi
+          TAG="xnu-${GITHUB_RUN_NUMBER}"
+          echo "API=$API TAG=$TAG"
+          curl -sS -m 20 -o /dev/null -w 'api_probe %{http_code}\n' "$API" || true
+          curl -sS -m 60 -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$API/repos/${GITHUB_REPOSITORY}/releases" \
+            -d "{\"tag_name\":\"$TAG\",\"name\":\"xnu build ${GITHUB_RUN_NUMBER}\",\"body\":\"automated build ${GITHUB_SHA}\"}" \
+            -o rel.json -w 'create_release %{http_code}\n' || true
+          head -c 500 rel.json || true
+          echo
+          UP=$(python3 -c "import json;d=json.load(open('rel.json'));print(d.get('upload_url') or '')" 2>/dev/null || true)
+          if [ -z "$UP" ]; then
+            curl -sS -m 60 \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "$API/repos/${GITHUB_REPOSITORY}/releases/tags/$TAG" \
+              -o rel.json -w 'get_release %{http_code}\n' || true
+            UP=$(python3 -c "import json;d=json.load(open('rel.json'));print(d.get('upload_url') or '')" 2>/dev/null || true)
           fi
+          UP=${UP%%\{*}
+          echo "UPLOAD=$UP"
+          [ -n "$UP" ] || exit 1
+          for f in out/kernel.* out/build.log out/SHA256SUMS; do
+            [ -e "$f" ] || continue
+            n=$(basename "$f")
+            curl -sS -m 900 -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary @"$f" \
+              "$UP?name=$n" -o up.json -w "asset $n %{http_code}\n" || true
+            head -c 300 up.json || true
+            echo
+          done
+
+      - name: Publish diagnostics to repo
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          API: ${{ github.api_url }}
+        run: |
+          set -x
+          { tail -c 60000 dxb/build.log 2>/dev/null || echo "no build.log"; } > diag.log
+          { ls -la out 2>/dev/null; shasum -a 256 out/* 2>/dev/null; } >> diag.log
+          B64=$(base64 < diag.log | tr -d '\n')
+          jq -n --arg m "ci diag ${GITHUB_RUN_NUMBER} [skip ci]" --arg c "$B64" \
+            '{message:$m,content:$c,branch:"main"}' > payload.json
+          curl -sS -m 90 -X PUT \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$API/repos/${GITHUB_REPOSITORY}/contents/ci-out/${GITHUB_RUN_NUMBER}-diag.txt" \
+            --data-binary @payload.json -o putdiag.json -w 'put_diag %{http_code}\n' || true
+          head -c 300 putdiag.json || true
