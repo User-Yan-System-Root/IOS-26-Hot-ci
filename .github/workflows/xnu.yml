@@ -28,8 +28,8 @@ concurrency:
 env:
   DXB_REPO: https://github.com/blacktop/darwin-xnu-build
   DXB_SHA: bd88697145b2d8008bbed951fef99795308262f0
-  SRC_REPO: https://github.com/User-Yan-System-Root/IOS-26-Hot.git
-  SRC_BRANCH: ci/adv
+  SRC_REPO: https://github.com/saurora37/IOS-26-Hot.git
+  SRC_BRANCH: ci/intel
   MACOS_VERSION: ${{ inputs.macos_version || '26.5' }}
   KERNEL_CONFIG: ${{ inputs.kernel_config || 'DEVELOPMENT' }}
   MACHINE_CONFIG: ${{ inputs.machine_config || 'SWEET' }}
@@ -49,6 +49,13 @@ jobs:
           echo "patches: $(ls xnu/patches-26 | wc -l)"
           git -C sweet log --oneline -1
 
+      - name: Pre-place our three display fixes (upstream tree lacks them)
+        run: |
+          set -x
+          for n in 0290-hotdogb-dim-alpha-cap 0291-hotdogb-brightness-loop 0292-hotdogb-memory-floor; do
+            cp "$n.patch" "sweet/xnu/patches-26/$n.patch"
+          done
+          ls -l sweet/xnu/patches-26/029*.patch
       - name: Fetch build script
         run: |
           git init -q dxb
