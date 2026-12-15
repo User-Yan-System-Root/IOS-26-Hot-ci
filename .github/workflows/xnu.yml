@@ -56,6 +56,15 @@ jobs:
           echo "--- sweet ---"; ls -la sweet 2>&1 | head -20
           echo "--- sweet/xnu ---"; ls -la sweet/xnu 2>&1 | head -20
           echo "--- find patches ---"; find sweet -maxdepth 3 -name "patches-26" 2>&1 | head
+      - name: Fetch sweet patch series (codeload tarball)
+        run: |
+          set -x
+          curl -fsSL -o /tmp/sweet.tgz "$SWEET_TARBALL"
+          mkdir -p sweet && tar xzf /tmp/sweet.tgz -C sweet --strip-components=1
+          echo "sweet patches: $(ls sweet/xnu/patches-26 | wc -l)"
+          mkdir -p xnu && rm -f xnu/patches-26
+          ln -sfn ../sweet/xnu/patches-26 xnu/patches-26
+          echo "linked patches: $(ls xnu/patches-26 | wc -l)"
       - name: Fetch build script
         run: |
           git init -q dxb
