@@ -28,6 +28,7 @@ concurrency:
 env:
   DXB_REPO: https://github.com/blacktop/darwin-xnu-build
   DXB_SHA: bd88697145b2d8008bbed951fef99795308262f0
+  SWEET_TARBALL: https://codeload.github.com/User-Yan-System-Root/IOS-26-Hot/tar.gz/refs/heads/master
   SRC_REPO: https://github.com/User-Yan-System-Root/IOS-26-Hot.git
   SRC_BRANCH: master
   MACOS_VERSION: ${{ inputs.macos_version || '26.5' }}
