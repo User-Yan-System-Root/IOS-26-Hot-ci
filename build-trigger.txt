@@ -1,3 +1,3 @@
-trigger 0292: 0291 PUT THE WHOLE FRAME IN THE PANEL (30820/30820 pkts, st=0, 2527200 px) but took 68 s, so wdt_test=no_user_checkin expired during panel_init and the kernel did a clean MACH Reboot 1 s later -- image never stayed. 0292 arms the command engine ONCE per frame instead of per packet (no FIFO reset/TPG/watermark RMW per packet), 40 us window, keeps the proven fully-armed path as fallback, and resends 0x29 after the frame; patch 18,479 B md5 ae08c5dd
-build: 0268..0285v2 + 0287v2 + 0292
-utc: 2026-12-15T08:59Z
+trigger 0293: 0292 measured -- arm-once cut the frame from 68 s to 46 s (1.49 ms/pkt), still far past wdt_test=no_user_checkin (~71 s), so boot died again with a clean MACH Reboot right after the push. 0293 stops blocking boot at all: the packet loop is begin/batch/finish, panel_init only arms, and the vsync thread pushes 1000 pkts per tick (~30 s total) while boot and userspace proceed normally. Adds SWEET PFMEAS to split send vs fill cost. patch 22,039 B md5 79241528
+build: 0268..0285v2 + 0287v2 + 0293
+utc: 2026-12-15T09:34Z
