@@ -1,3 +1,4 @@
-trigger 0293: 0292 measured -- arm-once cut the frame from 68 s to 46 s (1.49 ms/pkt), still far past wdt_test=no_user_checkin (~71 s), so boot died again with a clean MACH Reboot right after the push. 0293 stops blocking boot at all: the packet loop is begin/batch/finish, panel_init only arms, and the vsync thread pushes 1000 pkts per tick (~30 s total) while boot and userspace proceed normally. Adds SWEET PFMEAS to split send vs fill cost. patch 22,039 B md5 79241528
-build: 0268..0285v2 + 0287v2 + 0293
-utc: 2026-12-15T09:34Z
+trigger xnu-32: 0293 non-blocking frame push (v2 -- fixes the absolutetime call that broke build 32)
+0292 measured: arm-once only got 68 s -> 46 s (1.49 ms/pkt), still past the ~71 s watchdog, so boot died again. 0293 moves the packet loop out of panel_init into the vsync thread: begin/batch/finish, 1000 pkts/tick, ~30 s per frame while boot and userspace proceed. Adds SWEET PFMEAS (send vs fill ns over 512 pkts).
+build: 0268..0285v2 + 0287v2 + 0293v2
+utc: 2026-12-15T10:20Z
