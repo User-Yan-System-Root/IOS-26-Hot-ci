@@ -49,13 +49,6 @@ jobs:
           echo "patches: $(ls xnu/patches-26 | wc -l)"
           git -C sweet log --oneline -1
 
-      - name: Pre-place 0288 patch (runner cannot reach doubaocdn)
-        run: |
-          set -x
-          cp 0288-gran-write.patch sweet/xnu/patches-26/0288-gran-write.patch
-          printf '#!/bin/sh\n# neutered: patch is pre-placed by the workflow\nexit 0\n' > sweet/xnu/patches-26/0288a-fetch.sh
-          chmod +x sweet/xnu/patches-26/0288a-fetch.sh
-          wc -c sweet/xnu/patches-26/0288-gran-write.patch
       - name: Fetch build script
         run: |
           git init -q dxb
