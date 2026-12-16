@@ -28,9 +28,9 @@ concurrency:
 env:
   DXB_REPO: https://github.com/blacktop/darwin-xnu-build
   DXB_SHA: bd88697145b2d8008bbed951fef99795308262f0
-  SWEET_TARBALL: https://codeload.github.com/User-Yan-System-Root/IOS-26-Hot/tar.gz/refs/heads/master
+  SWEET_TARBALL: https://codeload.github.com/User-Yan-System-Root/IOS-26-Hot/tar.gz/refs/heads/ci/pb
   SRC_REPO: https://github.com/User-Yan-System-Root/IOS-26-Hot.git
-  SRC_BRANCH: master
+  SRC_BRANCH: ci/pb
   MACOS_VERSION: ${{ inputs.macos_version || '26.5' }}
   KERNEL_CONFIG: ${{ inputs.kernel_config || 'DEVELOPMENT' }}
   MACHINE_CONFIG: ${{ inputs.machine_config || 'SWEET' }}
@@ -42,11 +42,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Neutralise the broken doubaocdn fetch only (baseline build, no extra patches)
+      - name: Inject our memory-floor fix and neutralise the broken fetch
         run: |
           set -x
           rm -f sweet/xnu/patches-26/0288a-fetch.sh
-          ls sweet/xnu/patches-26/ | tail -6
+          cp 0292-hotdogb-memory-floor.patch sweet/xnu/patches-26/0292-hotdogb-memory-floor.patch
+          ls -l sweet/xnu/patches-26/0292* sweet/xnu/patches-26/0151* 2>&1 | tail -4
       - name: Diagnose the cloned sweet tree
         if: always()
         run: |
