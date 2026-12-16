@@ -1,0 +1,245 @@
+name: xnuarm-arm
+
+on:
+  workflow_dispatch:
+    inputs:
+      macos_version:
+        description: macOS release whose xnu to build
+        default: "26.5"
+      kernel_config:
+        description: RELEASE / DEVELOPMENT / DEBUG
+        default: DEVELOPMENT
+      machine_config:
+        description: xnu MACHINE_CONFIG
+        default: SWEET
+      keep_going:
+        description: make -k
+        default: "true"
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: xnu-arm-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DXB_REPO: https://github.com/blacktop/darwin-xnu-build
+  DXB_SHA: bd88697145b2d8008bbed951fef99795308262f0
+  SWEET_TARBALL: https://codeload.github.com/User-Yan-System-Root/IOS-26-Hot/tar.gz/refs/heads/ci/pb
+  SRC_REPO: https://github.com/User-Yan-System-Root/IOS-26-Hot.git
+  SRC_BRANCH: ci/pb
+  MACOS_VERSION: ${{ inputs.macos_version || '26.5' }}
+  KERNEL_CONFIG: ${{ inputs.kernel_config || 'DEVELOPMENT' }}
+  MACHINE_CONFIG: ${{ inputs.machine_config || 'SWEET' }}
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Inject our memory-floor fix and neutralise the broken fetch
+        run: |
+          set -x
+          rm -f sweet/xnu/patches-26/0288a-fetch.sh
+          cp 0292-hotdogb-memory-floor.patch sweet/xnu/patches-26/0292-hotdogb-memory-floor.patch
+          ls -l sweet/xnu/patches-26/0292* sweet/xnu/patches-26/0151* 2>&1 | tail -4
+      - name: Diagnose the cloned sweet tree
+        if: always()
+        run: |
+          set -x
+          pwd
+          ls -la | head -20
+          echo "--- sweet ---"; ls -la sweet 2>&1 | head -20
+          echo "--- sweet/xnu ---"; ls -la sweet/xnu 2>&1 | head -20
+          echo "--- find patches ---"; find sweet -maxdepth 3 -name "patches-26" 2>&1 | head
+      - name: Fetch sweet patch series (codeload tarball)
+        run: |
+          set -x
+          curl -fsSL -o /tmp/sweet.tgz "$SWEET_TARBALL"
+          mkdir -p sweet && tar xzf /tmp/sweet.tgz -C sweet --strip-components=1
+          echo "sweet patches: $(ls sweet/xnu/patches-26 | wc -l)"
+          mkdir -p xnu && rm -f xnu/patches-26
+          ln -sfn ../sweet/xnu/patches-26 xnu/patches-26
+          echo "linked patches: $(ls xnu/patches-26 | wc -l)"
+      - name: Fetch build script
+        run: |
+          git init -q dxb
+          git -C dxb fetch -q --depth 1 "$DXB_REPO" "$DXB_SHA"
+          git -C dxb checkout -q FETCH_HEAD
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("dxb/build.sh")
+          s = p.read_text()
+
+          s, n_kdk = re.subn(
+              r"KDKROOT='(/Library/Developer/KDKs/[^']+)'",
+              r'KDKROOT="${KDKROOT:-\1}"',
+              s,
+          )
+          assert n_kdk > 0, "Failed to patch KDKROOT in dxb/build.sh"
+
+          old_arch = 'ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"'
+          new_arch = 'ARCHS="x86_64 arm64e arm64" VALID_ARCHS="x86_64 arm64e arm64"'
+          assert old_arch in s, "Failed to find libfirehose_kernel ARCHS in dxb/build.sh"
+          s = s.replace(old_arch, new_arch, 1)
+
+          old_patches = (
+              '        for PATCH in "${PATCH_DIR}"/*.patch; do\n'
+              '            if git apply --check "$PATCH" 2> /dev/null; then\n'
+              '                running "Applying patch: ${PATCH}"\n'
+              '                git apply "$PATCH"\n'
+              '            fi\n'
+              '        done'
+          )
+          new_patches = (
+              old_patches + '\n'
+              '        SWEET_PATCH_DIR="${GITHUB_WORKSPACE}/xnu/patches-26"\n'
+              '        for SCRIPT in "${SWEET_PATCH_DIR}"/*.sh; do\n'
+              '            running "Running sweet stage script: ${SCRIPT}"\n'
+              '            bash "${SCRIPT}"\n'
+              '        done\n'
+              '        for PATCH in "${SWEET_PATCH_DIR}"/*.patch; do\n'
+              '            running "Applying sweet patch: ${PATCH}"\n'
+              '            git apply --verbose "$PATCH"\n'
+              '        done'
+          )
+          assert old_patches in s, "Failed to find patch loop in dxb/build.sh"
+          s = s.replace(old_patches, new_patches, 1)
+
+          p.write_text(s)
+          PY
+          grep -c 'VALID_ARCHS="x86_64 arm64e arm64"' dxb/build.sh
+          ls dxb/patches/26.0 xnu/patches-26 | head -20
+
+      - name: Deps
+        run: |
+          for pkg in jq gum bash cmake ninja; do
+            command -v "$pkg" >/dev/null 2>&1 || brew install "$pkg"
+          done
+          if ! command -v xcodes >/dev/null 2>&1; then
+            printf '#!/bin/sh\nexit 0\n' | sudo tee "$(brew --prefix)/bin/xcodes" >/dev/null
+            sudo chmod +x "$(brew --prefix)/bin/xcodes"
+          fi
+          mkdir -p "$PWD/fake-kdk"
+          KDKROOT="$PWD/fake-kdk" bash xnu/patches-26/0000-stage-coreentitlements-v2.sh
+          echo "KDKROOT=$PWD/fake-kdk" >> "$GITHUB_ENV"
+          sw_vers
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -z "$XC" ]; then
+            XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1 || true)
+          fi
+          [ -n "$XC" ] || XC=/Applications/Xcode.app
+          sudo xcode-select -s "$XC"
+          echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
+          xcodebuild -version
+
+      - name: Build
+        working-directory: dxb
+        env:
+          MAKEFLAGS: ${{ inputs.keep_going == 'false' && '' || '-k' }}
+        run: |
+          set -o pipefail
+          bash build.sh 2>&1 | tee build.log
+
+      - name: Publish build log on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f dxb/build.log ]; then tail -c 400000 dxb/build.log > build-fail.log; else echo "no build.log" > build-fail.log; fi
+          tail -c 20000 build-fail.log
+
+      - name: Collect
+        if: always()
+        run: |
+          mkdir -p out
+          for f in dxb/fakeroot/System/Library/Kernels/kernel.development.* \
+                   dxb/fakeroot/System/Library/Kernels/kernel.release.*; do
+            [ -e "$f" ] || continue
+            b=$(basename "$f")
+            case "$b" in
+              *.dSYM|*.link|*.unstripped) ;;
+              *) cp "$f" "out/$b" ;;
+            esac
+          done
+          if [ -f dxb/build.log ]; then cp dxb/build.log out/build.log; fi
+          (cd out && shasum -a 256 kernel.* > SHA256SUMS) 2>/dev/null || true
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: xnu-kernel
+          path: out/
+          if-no-files-found: warn
+
+      - name: Publish kernel release
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          API: ${{ github.api_url }}
+        run: |
+          set -x
+          ls -la out || true
+          if ! ls out/kernel.* >/dev/null 2>&1; then echo "NO_KERNEL_IN_OUT"; exit 0; fi
+          TAG="xnu-${GITHUB_RUN_NUMBER}"
+          echo "API=$API TAG=$TAG"
+          curl -sS -m 20 -o /dev/null -w 'api_probe %{http_code}\n' "$API" || true
+          curl -sS -m 60 -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$API/repos/${GITHUB_REPOSITORY}/releases" \
+            -d "{\"tag_name\":\"$TAG\",\"name\":\"xnu build ${GITHUB_RUN_NUMBER}\",\"body\":\"automated build ${GITHUB_SHA}\"}" \
+            -o rel.json -w 'create_release %{http_code}\n' || true
+          head -c 500 rel.json || true
+          echo
+          UP=$(python3 -c "import json;d=json.load(open('rel.json'));print(d.get('upload_url') or '')" 2>/dev/null || true)
+          if [ -z "$UP" ]; then
+            curl -sS -m 60 \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "$API/repos/${GITHUB_REPOSITORY}/releases/tags/$TAG" \
+              -o rel.json -w 'get_release %{http_code}\n' || true
+            UP=$(python3 -c "import json;d=json.load(open('rel.json'));print(d.get('upload_url') or '')" 2>/dev/null || true)
+          fi
+          UP=${UP%%\{*}
+          echo "UPLOAD=$UP"
+          [ -n "$UP" ] || exit 1
+          for f in out/kernel.* out/build.log out/SHA256SUMS; do
+            [ -e "$f" ] || continue
+            n=$(basename "$f")
+            curl -sS -m 900 -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary @"$f" \
+              "$UP?name=$n" -o up.json -w "asset $n %{http_code}\n" || true
+            head -c 300 up.json || true
+            echo
+          done
+
+      - name: Publish diagnostics to repo
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          API: ${{ github.api_url }}
+        run: |
+          set -x
+          { tail -c 60000 dxb/build.log 2>/dev/null || echo "no build.log"; } > diag.log
+          { ls -la out 2>/dev/null; shasum -a 256 out/* 2>/dev/null; } >> diag.log
+          B64=$(base64 < diag.log | tr -d '\n')
+          jq -n --arg m "ci diag ${GITHUB_RUN_NUMBER} [skip ci]" --arg c "$B64" \
+            '{message:$m,content:$c,branch:"main"}' > payload.json
+          curl -sS -m 90 -X PUT \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$API/repos/${GITHUB_REPOSITORY}/contents/ci-out/${GITHUB_RUN_NUMBER}-diag.txt" \
+            --data-binary @payload.json -o putdiag.json -w 'put_diag %{http_code}\n' || true
+          head -c 300 putdiag.json || true
