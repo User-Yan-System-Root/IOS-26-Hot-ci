@@ -42,12 +42,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Inject our memory-floor fix and neutralise the broken fetch
-        run: |
-          set -x
-          rm -f sweet/xnu/patches-26/0288a-fetch.sh
-          cp 0292-hotdogb-memory-floor.patch sweet/xnu/patches-26/0292-hotdogb-memory-floor.patch
-          ls -l sweet/xnu/patches-26/0292* sweet/xnu/patches-26/0151* 2>&1 | tail -4
       - name: Diagnose the cloned sweet tree
         if: always()
         run: |
@@ -66,6 +60,13 @@ jobs:
           mkdir -p xnu && rm -f xnu/patches-26
           ln -sfn ../sweet/xnu/patches-26 xnu/patches-26
           echo "linked patches: $(ls xnu/patches-26 | wc -l)"
+      - name: Inject our memory-floor fix and neutralise the broken fetch
+
+        run: |
+          set -x
+          rm -f sweet/xnu/patches-26/0288a-fetch.sh
+          cp 0292-hotdogb-memory-floor.patch sweet/xnu/patches-26/0292-hotdogb-memory-floor.patch
+          ls -l sweet/xnu/patches-26/0292* sweet/xnu/patches-26/0151* 2>&1 | tail -4
       - name: Fetch build script
         run: |
           git init -q dxb
